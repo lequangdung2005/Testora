@@ -4,17 +4,25 @@ from typing import List
 from openai import OpenAI, RateLimitError
 from testora.prompts.PromptCommon import system_message
 from testora.util.Logs import append_event, LLMEvent
-from testora.Config import model_version
+from testora.Config import model_version, reasoning_effort
 
 if model_version.startswith("gpt"):
     with open(".openai_token", "r") as f:
         openai_key = f.read().strip()
         openai = OpenAI(api_key=openai_key)
-elif model_version.startswith("deepseek"):
+elif model_version.startswith("deepseek") or "/" in model_version:
+    # OpenRouter "<provider>/<model>" slugs (e.g. "openai/gpt-5.6-luna")
     with open(".openrouter_token", "r") as f:
         openrouter_key = f.read().strip()
         openai = OpenAI(api_key=openrouter_key,
                         base_url="https://openrouter.ai/api/v1")
+
+# OpenRouter takes reasoning effort via its unified 'reasoning' object, which the
+# OpenAI SDK only accepts through extra_body
+if "/" in model_version and reasoning_effort is not None:
+    extra_kwargs = {"extra_body": {"reasoning": {"effort": reasoning_effort}}}
+else:
+    extra_kwargs = {}
 
 
 class OpenAIGPT:
@@ -44,7 +52,8 @@ class OpenAIGPT:
                         ],
                         n=nb_samples,
                         response_format={"type": "json_object"},
-                        temperature=temperature
+                        temperature=temperature,
+                        **extra_kwargs
                     )
                     break
                 else:
@@ -55,7 +64,8 @@ class OpenAIGPT:
                             {"role": "user", "content": user_message}
                         ],
                         n=nb_samples,
-                        temperature=temperature
+                        temperature=temperature,
+                        **extra_kwargs
                     )  # type: ignore[call-overload]
 
                     # handle errors that lead to no model being called

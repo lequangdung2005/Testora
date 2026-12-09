@@ -61,7 +61,7 @@ class DockerExecutor:
             f"--data-file /tmp/coverage_report /tmp/Testora/Testora_test_code.py"
         )
 
-        # for scipy and numpy, make sure we run inside the their dev environment
+        # for scipy, numpy, and pandas, make sure we run inside their dev environment
         if self.container.name.startswith("scipy-dev"):
             command = (
                 f"bash -c 'source /root/conda/etc/profile.d/conda.sh"
@@ -73,6 +73,12 @@ class DockerExecutor:
                 f"bash -c 'source /root/conda/etc/profile.d/conda.sh"
                 f" && source /root/conda/etc/profile.d/mamba.sh"
                 f"' && mamba activate numpy-dev && {command}'"
+            )
+        elif self.container.name.startswith("pandas-dev"):
+            command = (
+                f"bash -c 'source /root/conda/etc/profile.d/conda.sh"
+                f" && eval \"$(mamba shell hook --shell bash)\" && mamba activate pandas-dev"
+                f" && {command}'"
             )
 
         exec_result = self.container.exec_run(command)

@@ -1,3 +1,4 @@
+import os
 import argparse
 import glob
 import json
@@ -581,33 +582,35 @@ def filter_and_sort_prs_by_risk(github_prs, cloned_repo_manager):
 
 
 def get_repo(project_name):
+    # overridable so that runs can use a working directory other than the repo root
+    clones_dir = os.environ.get("TESTORA_CLONES_DIR", "../clones")
     if project_name == "pandas":
         cloned_repo_manager = ClonedRepoManager(
-            "../clones", "pandas", "pandas-dev/pandas", "pandas-dev", "pandas")
+            clones_dir, "pandas", "pandas-dev/pandas", "pandas-dev", "pandas")
     elif project_name == "scikit-learn":
         cloned_repo_manager = ClonedRepoManager(
-            "../clones", "scikit-learn", "scikit-learn/scikit-learn", "scikit-learn-dev", "sklearn")
+            clones_dir, "scikit-learn", "scikit-learn/scikit-learn", "scikit-learn-dev", "sklearn")
     elif project_name == "scipy":
         cloned_repo_manager = ClonedRepoManager(
-            "../clones", "scipy", "scipy/scipy", "scipy-dev", "scipy")
+            clones_dir, "scipy", "scipy/scipy", "scipy-dev", "scipy")
     elif project_name == "numpy":
         cloned_repo_manager = ClonedRepoManager(
-            "../clones", "numpy", "numpy/numpy", "numpy-dev", "numpy")
+            clones_dir, "numpy", "numpy/numpy", "numpy-dev", "numpy")
     elif project_name == "transformers":
         cloned_repo_manager = ClonedRepoManager(
-            "../clones", "transformers", "huggingface/transformers", "transformers-dev", "transformers")
+            clones_dir, "transformers", "huggingface/transformers", "transformers-dev", "transformers")
     elif project_name == "keras":
         cloned_repo_manager = ClonedRepoManager(
-            "../clones", "keras", "keras-team/keras", "keras-dev", "keras")
+            clones_dir, "keras", "keras-team/keras", "keras-dev", "keras")
     elif project_name == "marshmallow":
         cloned_repo_manager = ClonedRepoManager(
-            "../clones", "marshmallow", "marshmallow-code/marshmallow", "marshmallow-dev", "marshmallow")
+            clones_dir, "marshmallow", "marshmallow-code/marshmallow", "marshmallow-dev", "marshmallow")
     elif project_name == "pytorch_geometric":
         cloned_repo_manager = ClonedRepoManager(
-            "../clones", "pytorch_geometric", "pyg-team/pytorch_geometric", "pytorch_geometric-dev", "torch_geometric")
+            clones_dir, "pytorch_geometric", "pyg-team/pytorch_geometric", "pytorch_geometric-dev", "torch_geometric")
     elif project_name == "scapy":
         cloned_repo_manager = ClonedRepoManager(
-            "../clones", "scapy", "secdev/scapy", "scapy-dev", "scapy")
+            clones_dir, "scapy", "secdev/scapy", "scapy-dev", "scapy")
 
     cloned_repo = cloned_repo_manager.get_cloned_repo("main")
     cloned_repo.repo.git.pull()

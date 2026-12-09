@@ -1,10 +1,12 @@
 from dataclasses import dataclass
 import json
+import os
 from os.path import exists
 from pathlib import Path
 import shutil
 import subprocess
 from typing import List
+import docker
 from git import Repo
 
 from testora.util.PythonLanguageServer import PythonLanguageServer
@@ -27,7 +29,10 @@ class ClonedRepoManager:
         self.container_base_name = container_base_name
         self.module_name = module_name
 
-        self.clone_state_file = f"{self.pool_dir}/clone_state.json"
+        # one state file per project: the state records each clone's container name,
+        # so a shared file would hand one project's containers to another when
+        # several projects share the same pool directory
+        self.clone_state_file = f"{self.pool_dir}/clone_state_{self.repo_name}.json"
         self._read_clone_state()
 
         self.usage_order: List[str] = [f"clone{i}" for i in range(
@@ -58,8 +63,24 @@ class ClonedRepoManager:
         with open(self.clone_state_file, "w") as f:
             json.dump(self.clone_id_to_state, f)
 
+    def _return_clone_to_host_user(self, clone_id: str):
+        # builds inside the container run as root and leave root-owned files in the
+        # mounted clone (e.g. meson's downloaded subprojects/); the git commands here
+        # run as the host user and cannot remove those, which breaks checkouts and
+        # leaves half-deleted build inputs behind
+        container_name = self.clone_id_to_state[clone_id]["container_name"]
+        try:
+            container = docker.from_env().containers.get(container_name)
+            exit_code, output = container.exec_run(
+                ["chown", "-R", f"{os.getuid()}:{os.getgid()}", f"/home/{self.repo_name}"])
+            if exit_code != 0:
+                print(f"Warning: chown in {container_name} failed: {output.decode('utf-8', 'replace')[-500:]}")
+        except docker.errors.DockerException as e:
+            print(f"Warning: could not chown clone in {container_name}: {e}")
+
     def _reset_and_clean_all_clones(self):
         for clone_id, _ in self.clone_id_to_state.items():
+            self._return_clone_to_host_user(clone_id)
             cloned_repo_dir = f"{self.pool_dir}/{clone_id}/{self.repo_name}"
             cloned_repo = Repo(cloned_repo_dir)
             cloned_repo.git.rm('--cached', '-rf', '.')
@@ -138,6 +159,7 @@ class ClonedRepoManager:
         clone_id = self._get_least_recently_used_clone_id()
         cloned_repo_dir = f"{self.pool_dir}/{clone_id}/{self.repo_name}"
         cloned_repo = Repo(cloned_repo_dir)
+        self._return_clone_to_host_user(clone_id)
         self._safe_checkout(cloned_repo, commit)
 
         # update clone state
